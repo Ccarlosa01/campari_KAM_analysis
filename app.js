@@ -179,6 +179,54 @@ function comparisonModel5(m){
  const gaps=products.filter(p=>{const sku=String(p.sku);return stores[0]?.a.observed&&(stores[0].vol.get(sku)??0)<=0&&stores.slice(1).some(s=>s.a.observed&&(s.vol.get(sku)??0)>0);}).length;
  return {ps,accounts,summaries,rows,gaps,period};
 }
+// Rank detail uses the exact snapshot already loaded by Market Comparison.
+function rankBreakdown51(m,scope,sku,period){
+ if(!m||!['local','metro'].includes(scope))return null;
+ const rows=scope==='local'?m.local_items:m.metro_items;
+ if(!Array.isArray(rows))return null;
+ const primary=m.accounts.find(a=>String(a.id)===String(m.primary_id));
+ const key=String(sku),total=rows.find(r=>String(r[0])===key),own=primary?.observed?primary.rows.find(r=>String(r[0])===key):null;
+ const observed=!!primary?.observed;
+ function values(ix){
+  const including=Number(total?.[ix]??0),contribution=observed?Number(own?.[ix]??0):null;
+  const excluding=contribution===null?null:including-contribution;
+  return {including,contribution,excluding,share:contribution===null||including<=0?null:contribution/including};
+ }
+ return {scope,sku:key,primaryName:primary?.name||'Primary account',primaryId:primary?.id||m.primary_id,observed,
+  rank:rankComparison5(rows,period).get(key)||null,period,fytd:values(1),mtd:values(2)};
+}
+function comparisonRankButton51(scope,sku,rank){
+ const label=scope==='local'?'Local':'Metro';
+ return '<button type="button" class="link-button" data-rank-scope="'+scope+'" data-rank-sku="'+esc(sku)+'" title="'+label+' market depletion breakdown" aria-label="'+label+' '+(rank?'rank '+n(rank):'not ranked')+' — view FYTD and MTD depletion breakdown">'+(rank?'#'+n(rank):'—')+'</button>';
+}
+function detailRank51(scope,sku){
+ if(state.page!=='Market Comparison'||!state.cmpResult)return;
+ const m=state.cmpResult,p=findProduct(sku),d=rankBreakdown51(m,scope,sku,state.cmpPeriod);if(!p||!d)return;
+ const scopeLabel=scope==='local'?'Local market · '+areaLabel3(m):'Metro market · '+esc(m.market_coverage);
+ const periodLabel=d.period==='mtd'?'MTD':'FYTD';
+ const dialog=$('detail');
+ const shareText=v=>{
+  if(!d.observed)return '<span class="caption"> (primary contribution unknown)</span>';
+  if(v.share===null)return '<span class="caption"> (share unavailable: non-positive total)</span>';
+  const pct=(v.share*100).toLocaleString('en-US',{maximumFractionDigits:1});
+  const words=v.share<0||v.share>1?'net contribution from ':'purchased by ';
+  return '<span class="caption"> ('+esc(pct)+'% '+words+esc(d.primaryName)+')</span>';
+ };
+ const amount=v=>v===null?'Unknown':n(v,2);
+ $('detailTitle').textContent=[p.brand,p.product_description].filter(Boolean).join(' ');
+ $('detailBody').innerHTML='<p class="caption">'+scopeLabel+' · '+esc(p.sku)+' · '+esc(p.size_ml?p.size_ml+' mL':'Size unknown')+' · Report '+esc(m.market_report_date)+'</p>'+
+  '<div class="detail-row"><span class="caption">'+periodLabel+' '+(scope==='local'?'local':'Metro')+' rank</span><strong>'+(d.rank?'#'+n(d.rank):'Not ranked')+'</strong></div>'+
+  '<p class="caption">Primary account: <strong>'+esc(d.primaryName)+'</strong> · '+esc(d.primaryId)+'</p>'+
+  '<h2>Including primary account</h2>'+
+  '<div class="detail-row"><span>FYTD 9L depletion</span><strong>'+amount(d.fytd.including)+shareText(d.fytd)+'</strong></div>'+
+  '<div class="detail-row"><span>MTD 9L depletion</span><strong>'+amount(d.mtd.including)+shareText(d.mtd)+'</strong></div>'+
+  '<h2>Excluding primary account</h2>'+
+  '<div class="detail-row"><span>FYTD 9L depletion</span><strong>'+amount(d.fytd.excluding)+'</strong></div>'+
+  '<div class="detail-row"><span>MTD 9L depletion</span><strong>'+amount(d.mtd.excluding)+'</strong></div>'+
+  (!d.observed?'<div class="notice">Primary account is not observed in the Metro report. Contribution and excluding-primary totals cannot be confirmed.</div>':'')+
+  '<p class="caption">Both periods use the same Metro Compass snapshot. Percentages reflect net 9L contribution; rank includes the primary account and is not recalculated on exclusion.</p>';
+ if(!dialog.open){dialog.style.width='min(560px, 95vw)';dialog.addEventListener('close',()=>{dialog.style.removeProperty('width');},{once:true});dialog.showModal();}
+}
 function comparisonCell5(c){
  if(!c.observed)return '<span class="muted">Unknown</span><span class="subline">Not observed</span>';
  if(c.volume>0)return '<span class="up"><strong>'+n(c.volume,2)+'</strong></span><span class="subline">Store #'+n(c.rank)+' · POD</span>';
@@ -201,7 +249,7 @@ function comparisonView5(){
  html+='<div class="cards">'+card('Selected accounts',n(accounts.length),'Up to 4 · '+n(accounts.filter(a=>a.observed).length)+' Metro-observed')+card('Primary peer gaps',accounts[0]?.observed?n(model.gaps):'—','Matching SKUs with positive '+periodLabel+' volume at selected peers but no positive volume at the primary')+card('Products shown',n(rows.length),'Matching filters and '+periodLabel+' view')+'</div>';
  const labels=accounts.map((a,i)=>(i===0?'Primary: ':'')+a.name+' ('+a.id+')');
  html+='<h2>Account performance — selected product filters</h2>'+table(['Metric',...labels.map(v=>[v,1])],[['Metro coverage',...accounts.map(a=>pill(a.observed?'Observed':'Unknown',a.observed?'good':'warn'))],['FYTD 9L',...summaries.map(v=>v?n(v.fytd,2):'—')],['FYTD PODs',...summaries.map(v=>v?n(v.fytdPods):'—')],['MTD 9L',...summaries.map(v=>v?n(v.mtd,2):'—')],['MTD PODs',...summaries.map(v=>v?n(v.mtdPods):'—')]]);
- html+='<h2 style="margin-top:20px">'+periodLabel+' POD comparison &amp; rankings</h2><p class="caption">Rankings use positive net 9L across all supplier SKUs in the respective account, local area or uploaded Metro report before product filters; tied volumes share rank. Rank — means no positive depletion. Click a product for pricing and deal tiers.</p>'+pageTable(['Product',['Metro rank',1],['Local rank',1],...labels.map(v=>[v+' · 9L / store rank',1])],rows,r=>[skuBtn(r.p),r.metroRank?'#'+n(r.metroRank):'—',r.localRank?'#'+n(r.localRank):'—',...r.cells.map(comparisonCell5)]);
+ html+='<h2 style="margin-top:20px">'+periodLabel+' POD comparison &amp; rankings</h2><p class="caption">Rankings use positive net 9L across all supplier SKUs in the respective account, local area or uploaded Metro report before product filters; tied volumes share rank. Rank — means no positive depletion. Click either rank for FYTD/MTD including and excluding your primary account; click a product for pricing and deals.</p>'+pageTable(['Product',['Metro rank',1],['Local rank',1],...labels.map(v=>[v+' · 9L / store rank',1])],rows,r=>[skuBtn(r.p),comparisonRankButton51('metro',r.sku,r.metroRank),comparisonRankButton51('local',r.sku,r.localRank),...r.cells.map(comparisonCell5)]);
  return html;
 }
 async function analyzeComparison5(){
@@ -261,7 +309,7 @@ function exit(){state.cmpPrimary='';state.cmpRadius=0;state.cmpResult=null;state
 function requestUpload(){const u=state.uploadMeta;return {dataset:u.dataset,source_filename:state.upload.name,matrix:state.upload.matrix,coverage_label:u.coverage_label||state.data.datasets.find(d=>d.dataset_id===u.dataset)?.coverage_label||'',channel:'Off-Premise',report_date:u.report_date,confirm_full_replacement:true,approve_coverage_change:u.approve_coverage_change,approve_same_date_revision:u.approve_same_date_revision};}
 async function busy(fn){if(state.busy)return;state.busy=true;$('main').classList.add('loading');try{await fn();}catch(e){error(e);}finally{state.busy=false;$('main').classList.remove('loading');}}
 document.addEventListener('click',async event=>{const b=event.target.closest('button');if(!b||b.disabled)return;const ds=b.dataset;
- if(b.id==='menu'){document.body.classList.toggle('nav-open');return;}if(b.id==='login'){connect();return;}if(b.id==='demo'){state.data=demoData();state.mode='demo';nav('Dashboard');return;}if(b.id==='logout'||ds.action==='signout'){exit();return;}if(b.id==='refresh'){busy(reload);return;}if(b.id==='closeDialog'){$('detail').close();return;}if(ds.page){nav(ds.page);return;}if(ds.brand){nav('Portfolio');state.brand=ds.brand;render();return;}if(ds.sku){const p=state.data.products.find(p=>String(p.sku)===ds.sku);if(p){if($('detail').open)$('detail').close();detailProduct(p);}return;}
+ if(b.id==='menu'){document.body.classList.toggle('nav-open');return;}if(b.id==='login'){connect();return;}if(b.id==='demo'){state.data=demoData();state.mode='demo';nav('Dashboard');return;}if(b.id==='logout'||ds.action==='signout'){exit();return;}if(b.id==='refresh'){busy(reload);return;}if(b.id==='closeDialog'){$('detail').close();return;}if(ds.page){nav(ds.page);return;}if(ds.brand){nav('Portfolio');state.brand=ds.brand;render();return;}if(ds.rankScope){detailRank51(ds.rankScope,ds.rankSku);return;}if(ds.sku){const p=state.data.products.find(p=>String(p.sku)===ds.sku);if(p){if($('detail').open)$('detail').close();detailProduct(p);}return;}
  if(ds.account){busy(()=>detailAccount(ds.account));return;}if(ds.compare){$('detail').close();state.cmpPrimary=ds.compare;state.cmpResult=null;state.cmpPeers=['','',''];state.cmpCenterQuery='';state.cmpPeerQuery='';state.cmpRadius=0;nav('Market Comparison');if(comparisonCenters5().some(a=>a.id===state.cmpPrimary&&/^\d{5}$/.test(a.zip)))busy(analyzeComparison5);return;}
  if(ds.classify){const p={sku:ds.classify,core:$('core').value,priority:$('priority').value,lifecycle:$('lifecycle').value};b.disabled=true;try{await call('classify',p);$('detail').close();await reload();toast('Classification saved.');}catch(e){error(e);b.disabled=false;}return;}
  switch(ds.action){case 'prev':state.pageNo=Math.max(0,state.pageNo-1);render();break;case 'next':state.pageNo++;render();break;
