@@ -1,80 +1,60 @@
-PORTFOLIO INTELLIGENCE 3.3 — CUMULATIVE UPDATE (includes 3.2)
+Portfolio Intelligence — Update 3.4 | Filter-linked Market Intelligence map
 
-Do not install 3.2 first. This replaces three files:
-  Apps Script: Phase3.gs (copy contents of Phase3.gs.txt)
-  GitHub: app.js and index.html
-Keep Code.gs, config.js, files.js, style.css, .nojekyll and all existing Sheets.
-No Google Cloud project, API key or OAuth client configuration is needed.
+Starting point: installed 3.3.1 map fix, 3.3 Apps Script backend.
+No Google Sheets changes, re-geocoding, API key, or new Google Cloud project.
+Preserves your existing geocodeAllAccounts function and direct-mode configuration.
 
-INSTALL
-1. In the Apps Script editor, replace Phase3.gs with the contents of Phase3.gs.txt.
-   Save. The no-login endpoint is disabled by default, as in the earlier updates.
-   If using a non-confidential development copy only, set
-   ENABLE_UNAUTHENTICATED_TEST_DATA to true to enable testing. A public no-login
-   deployment is NOT private; anyone with the web app endpoint can request data.
-2. In the function dropdown choose geocodeAccountsBatch and click Run.
-   Approve the standard Apps Script authorization prompt for external requests.
-   Each run processes up to 75 pending accounts (785 rows in your original seed,
-   so approximately 11 runs). The execution log shows processed, mapped, review,
-   and remaining. Repeat until remaining is 0. If a Census request fails, retry
-   later; no updates occur if the response is incomplete or invalid.
-   Run this function again after future report/roster uploads for new or moved
-   accounts. It skips existing coordinates. No scheduled trigger is installed.
-3. Inspect Accounts columns H (latitude), I (longitude), J (geocode_status).
-   CENSUS_EXACT means the public Census address geocoder returned an exact address
-   match (the location itself can still be interpolated along a street).
-   REVIEW means no exact match. Correct the public business address if needed,
-   clear H/I and set J to PENDING, then run the function again. Alternatively,
-   manually verify coordinates, put numeric latitude/longitude in H/I and
-   enter MANUAL_VERIFIED in J. Never guess coordinates.
-4. Deploy > Manage deployments > edit existing Web App > New version > Deploy.
-   Verify your existing /exec URL reports version 3.3. For the non-confidential
-   pilot, check that dataEnabled is true.
-5. Replace app.js and index.html in GitHub; leave config.js (your /exec URL)
-   unchanged. Commit, wait for GitHub Pages to update, then refresh the site.
+INSTALL BACKEND
+1. Open your existing Apps Script project.
+2. Add a new script file named Market34.gs. Paste all contents of Market34.gs.txt.
+3. In Phase3.gs (inside function api), find:
+   if(action==='marketZip')return marketZip3_(db,String(p.zip||''),radius3_(p.radius),String(p.center_id||''));
+   Change that ONE line to:
+   if(action==='marketZip')return marketArea4_(db,String(p.zip||''),radius3_(p.radius),String(p.center_id||''));
+   Do not change other lines or delete marketZip3_ itself. The new function calls it.
+   Optional: change the doGet version label from '3.3' to '3.4'.
+4. Save, Deploy > Manage deployments > edit existing deployment > New version > Deploy.
+   Keep the existing URL. No-login access remains suitable only for non-confidential test data.
 
-GEOGRAPHIC ANALYSIS
-- Same ZIP remains available immediately without geocoding. For radius 1, 2, 5
-  or 10 miles choose a mapped center account. These are Haversine straight-line
-  distances from street-address coordinates, not road distances.
-- Market Intelligence: choose the radius, select any mapped account as the
-  center or select a ZIP in same-ZIP mode. Analyze the area, rank all local
-  products, and compare matching territory SKUs. Select a product in the map
-  panel to see positive FYTD carrier accounts.
-- Opportunities: account-to-products and product-to-accounts use the selected
-  radius. Target account is excluded from peer demand. The reverse view lets
-  you select a suggested target and see its carrying peers for that SKU.
-  An unobserved target is not assumed to be missing a POD.
-- Map: blue center, radius circle, green Metro carrying accounts, gold assigned
-  carrying accounts, marker size based on FYTD 9L. Click a marker to see account,
-  address, distance (if a center is available), FYTD and MTD 9L. Only accounts
-  with positive FYTD for that exact SKU are plotted. No fabricated coordinates.
-- Unmapped accounts are excluded from a radius comparison, with the number
-  excluded shown. Same ZIP tables still include unmapped accounts; the map
-  explicitly counts carriers that could not be plotted.
-- Geography only spans the actual uploaded Metro coverage, currently Queens
-  and New York, NY; circular areas may extend beyond available report coverage.
-- Leaflet 1.9.4 renders the map; OpenStreetMap tiles are best effort and attributed.
-  A failed tile/library request does not affect the tables.
-- Public business street, city, state, ZIP and anonymous per-batch tokens go to
-  the US Census Geocoder. No account names, real IDs, product or depletion data
-  are submitted. Geocoding results persist in existing Accounts columns.
-  Census docs: https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html
-  Leaflet docs: https://leafletjs.com/examples-v1/quick-start/
-  Tile policy: https://operations.osmfoundation.org/policies/tiles/
+INSTALL FRONTEND
+5. Replace app.js in GitHub with the included app.js and commit.
+   Keep index.html, style.css, files.js, config.js and all other files unchanged.
+6. Wait for GitHub Pages to update, then hard-refresh the site.
 
-INCLUDES ALL 3.2 FEATURES
-- FYTD change = current FYTD minus prior FYTD.
-- MTD gap to LY = prior full month minus current MTD (positive means shortfall).
-- Portfolio classification preservation, historical SKU data, and price tiers.
-- Local peer penetration = FYTD positive SKU peer PODs / observed peers.
-  Market penetration includes all observed market accounts within the area.
+USAGE
+- On the first Market Intelligence visit per connected session, the site selects
+  the first geocoded assigned account and a 2-mile radius, then analyzes it.
+  If no assigned account is geocoded, it uses the first assigned ZIP with market
+  coverage when available; otherwise select an area manually. This default is
+  unrelated to your current device location. You can select any available center
+  and radius or covered ZIP. Returning to the page retains the analyzed area
+  for the connected session, but resets the product filters to supplier overview.
+- No SKU dropdown is required for Market Intelligence. With no brand, category
+  or text filter it summarizes the selected portfolio; choose Full Portfolio
+  in the existing upper selector if you want historical unpriced SKUs included.
+- Type a brand, exact SKU, or product description, pick a spirit type and/or
+  choose a brand. All conditions apply together to the cards, comparison,
+  table, and map. Filters work directly on the downloaded area data; only a new
+  geography or refresh needs another backend analysis.
+- One marker per account. Toggle FYTD or MTD map period. A marker is displayed for
+  each mapped account with a positive matching SKU POD in that time frame. The
+  marker size reflects that period's matching net 9L volume; select it for both
+  periods and distinct SKU PODs, plus address and distance (radius mode).
+- Observed market accounts = all accounts with reported rows in the selected
+  area; carrying account counts by period reflect the applied product filters.
+  Map totals are not expected to match card totals by adding only marker volumes
+  when accounts are unplotted or non-positive net rows exist.
+- Unmapped accounts cannot be evaluated for radius inclusion. In same ZIP mode,
+  unmapped carriers count in the summaries but cannot be plotted. Map summary
+  and coverage notes keep those distinctions explicit.
+- The Opportunities page stays SKU-specific and its existing map is unchanged.
+- FYTD/MTD gaps, selection filters, pricing and original workbook are preserved.
 
-TESTING
-- Local JavaScript syntax and demo view render checks passed.
-- Original seed: 109 observed ZIPs; account 17009 still has 65 same-ZIP opportunities.
-- Synthetic coordinate tests checked 1 vs 2-mile boundaries, reverse opportunity
-  parity, target exclusion, actual SKU depletion in map markers, and omitted coverage.
-- Actual Census requests, Google Apps Script deployment/authorization, live tiles
-  and interactive browser rendering were not tested here. No real coordinates
-  were geocoded or added to the user's workbook.
+VALIDATION
+JavaScript syntax checks and automated reconciliation against the existing mock
+dataset passed for same ZIP and all four configured radii, with synthetic
+coordinates for radius testing. Map-selected volume and PODs match corresponding
+summary totals across portfolio, product, spirit-type and brand filters. Unique
+account markers checked. Live Apps Script deployment, real coordinates and live
+Leaflet tiles were not tested in this update. The map uses the previous 3.3.1
+initialization fix.
