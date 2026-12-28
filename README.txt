@@ -1,60 +1,75 @@
-Portfolio Intelligence — Update 3.4 | Filter-linked Market Intelligence map
+Portfolio Intelligence 3.5 — Market Comparison
+Starting from 3.4.1. Replaces the Opportunities page with Market Comparison.
+Preserves Market Intelligence filter-linked maps, ZIP outlines, radius searches,
+pricing and the underlying database. No spreadsheet or geocoding changes.
 
-Starting point: installed 3.3.1 map fix, 3.3 Apps Script backend.
-No Google Sheets changes, re-geocoding, API key, or new Google Cloud project.
-Preserves your existing geocodeAllAccounts function and direct-mode configuration.
+BACKEND INSTALLATION — additive, do not replace your existing Phase3.gs
+1. In your existing Apps Script project create a script file named
+   Comparison35.gs. Paste all of Comparison35.gs.txt into it.
+2. In the existing Phase3.gs, inside function api(request), replace:
+   if(action==='catalog')return catalog3_(db);
+   with BOTH of these lines:
+   if(action==='catalog')return comparisonCatalog5_(db);
+   if(action==='comparisonArea')return comparisonArea5_(db,p);
+   Keep every other route, especially marketArea4_ / marketZip, unchanged.
+   Optional: change doGet's version string to '3.5'.
+3. Save, then Deploy > Manage deployments > edit your current Web App
+   deployment > New version > Deploy. Keep the current /exec URL.
+   No-login deployment remains for non-confidential test data only.
+4. In GitHub replace app.js with the included app.js, commit, and wait for
+   GitHub Pages. Keep index.html, style.css, config.js and files.js as-is.
+5. Hard-refresh the site. Select Market Comparison in the sidebar.
 
-INSTALL BACKEND
-1. Open your existing Apps Script project.
-2. Add a new script file named Market34.gs. Paste all contents of Market34.gs.txt.
-3. In Phase3.gs (inside function api), find:
-   if(action==='marketZip')return marketZip3_(db,String(p.zip||''),radius3_(p.radius),String(p.center_id||''));
-   Change that ONE line to:
-   if(action==='marketZip')return marketArea4_(db,String(p.zip||''),radius3_(p.radius),String(p.center_id||''));
-   Do not change other lines or delete marketZip3_ itself. The new function calls it.
-   Optional: change the doGet version label from '3.3' to '3.4'.
-4. Save, Deploy > Manage deployments > edit existing deployment > New version > Deploy.
-   Keep the existing URL. No-login access remains suitable only for non-confidential test data.
+HOW TO USE
+- Select a primary account (assigned or Metro-observed), then Same ZIP, 1, 2,
+  5 or 10 miles. Click Find nearby accounts. First available assigned account
+  with a ZIP is preselected when practical; you choose whether to analyze it.
+- Select up to three additional distinct accounts; total four including the
+  primary. The dropdowns only list accounts inside the selected postal ZIP
+  or radius and search text can narrow the choices. Unmapped addresses can
+  join same-ZIP comparisons but cannot be evaluated for distance.
+- The Accounts detail view has a Compare nearby accounts shortcut.
+- Choose FYTD or MTD, product text, spirit type, brand and portfolio filters.
+  Both period totals and PODs appear in the top comparison table; the detail
+  matrix follows the chosen FYTD/MTD period.
+- Show SKUs: Purchased by selected accounts (union of their positive PODs),
+  Include local market PODs (adds positive account-SKU PODs from anywhere in
+  the local area), or Primary gaps vs selected peers (peer has a positive POD,
+  primary is observed and lacks a positive POD). The latter is not a claim the
+  account has never purchased the item.
+- Click any product to open actual pricing, deals, and product detail.
+- Volume and rank per account are shown in each cell, with a distinct
+  unknown state for accounts with no Metro rows. Adjacent 0 or negative
+  means no positive depletion in that period, not necessarily no past purchase.
 
-INSTALL FRONTEND
-5. Replace app.js in GitHub with the included app.js and commit.
-   Keep index.html, style.css, files.js, config.js and all other files unchanged.
-6. Wait for GitHub Pages to update, then hard-refresh the site.
+METHODOLOGY
+- Source is the SAME uploaded Metro Compass snapshot for all four accounts,
+  including your assigned accounts, so store, local, and Metro rankings are
+  comparable. No mixing territory numbers from a different report.
+  An assigned account not observed in Metro remains unknown here, even if
+  territory report data exists. Metro is the actual uploaded coverage.
+- POD is a distinct account+SKU with positive net 9L in the selected period;
+  750mL and 1.75L variants count separately. No negative or zero-volume POD.
+- Store rank: SKU volume across entire observed supplier portfolio of that
+  account; local rank: SKU total net volume across observed accounts in the
+  area; Metro rank: SKU total net volume across all uploaded Metro accounts.
+  Ranks are based on positive net 9L for that period, before product or core
+  filters (stable absolute rankings). Equal volumes rounded to 6 decimal
+  places share competition rank (1, 1, 3); non-positive not ranked.
+- Product filters affect visible products and account totals, not ranks.
+- Geographic search returns compact local account/SKU records and overall
+  Metro totals together; peer selection, rank period, filters and sort are
+  all client-side. No additional database calls until area changes.
+- No map needed for this tab; ZIP outlines, circles and interactive
+  distribution maps remain available in Market Intelligence.
+- Comparison backend is read-only; the existing legacy opportunities route
+  can remain in Phase3.gs for compatibility, but the old UI is replaced.
 
-USAGE
-- On the first Market Intelligence visit per connected session, the site selects
-  the first geocoded assigned account and a 2-mile radius, then analyzes it.
-  If no assigned account is geocoded, it uses the first assigned ZIP with market
-  coverage when available; otherwise select an area manually. This default is
-  unrelated to your current device location. You can select any available center
-  and radius or covered ZIP. Returning to the page retains the analyzed area
-  for the connected session, but resets the product filters to supplier overview.
-- No SKU dropdown is required for Market Intelligence. With no brand, category
-  or text filter it summarizes the selected portfolio; choose Full Portfolio
-  in the existing upper selector if you want historical unpriced SKUs included.
-- Type a brand, exact SKU, or product description, pick a spirit type and/or
-  choose a brand. All conditions apply together to the cards, comparison,
-  table, and map. Filters work directly on the downloaded area data; only a new
-  geography or refresh needs another backend analysis.
-- One marker per account. Toggle FYTD or MTD map period. A marker is displayed for
-  each mapped account with a positive matching SKU POD in that time frame. The
-  marker size reflects that period's matching net 9L volume; select it for both
-  periods and distinct SKU PODs, plus address and distance (radius mode).
-- Observed market accounts = all accounts with reported rows in the selected
-  area; carrying account counts by period reflect the applied product filters.
-  Map totals are not expected to match card totals by adding only marker volumes
-  when accounts are unplotted or non-positive net rows exist.
-- Unmapped accounts cannot be evaluated for radius inclusion. In same ZIP mode,
-  unmapped carriers count in the summaries but cannot be plotted. Map summary
-  and coverage notes keep those distinctions explicit.
-- The Opportunities page stays SKU-specific and its existing map is unchanged.
-- FYTD/MTD gaps, selection filters, pricing and original workbook are preserved.
-
-VALIDATION
-JavaScript syntax checks and automated reconciliation against the existing mock
-dataset passed for same ZIP and all four configured radii, with synthetic
-coordinates for radius testing. Map-selected volume and PODs match corresponding
-summary totals across portfolio, product, spirit-type and brand filters. Unique
-account markers checked. Live Apps Script deployment, real coordinates and live
-Leaflet tiles were not tested in this update. The map uses the previous 3.3.1
-initialization fix.
+TESTING
+Syntax checks and local VM tests passed using original 785-account, 18,278-row
+mock Metro data plus synthetic coordinates and an unobserved roster account.
+Same ZIP totals, 1/2/5/10-mile inclusion, local and Metro sums, four-account
+limit and duplicate prevention, FYTD/MTD ranking, tied ranks, gaps, unobserved
+records, filters and demo rendering checked. Existing Market Intelligence
+view and ZIP geometry functions unchanged. Live deployment and interactive
+browser appearance not tested.
