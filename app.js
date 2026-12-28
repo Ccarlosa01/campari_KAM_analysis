@@ -232,25 +232,116 @@ function comparisonCell5(c){
  if(c.volume>0)return '<span class="up"><strong>'+n(c.volume,2)+'</strong></span><span class="subline">Store #'+n(c.rank)+' · POD</span>';
  return '<span class="down">'+n(c.volume,2)+'</span><span class="subline">No positive POD</span>';
 }
+
+// Market Comparison 3.5.3 — scoped layout and searchable account pickers.
+const cmpStyles53=`<style>
+#cmp-workspace{display:grid;gap:16px;min-width:0}
+#cmp-workspace .heading{margin:0 0 3px}
+#cmp-workspace .cmp-panel{padding:18px 20px}
+#cmp-workspace .cmp-panel-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+#cmp-workspace .cmp-panel-title h2{margin:0}
+#cmp-workspace .cmp-area-grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(110px,.7fr) auto;gap:12px;align-items:end}
+#cmp-workspace .cmp-peers,#cmp-workspace .cmp-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+#cmp-workspace .cmp-filter-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}
+#cmp-workspace .cmp-filter-secondary{grid-template-columns:minmax(0,.65fr) minmax(0,1.5fr) minmax(0,1fr);margin-top:12px}
+#cmp-workspace .field{min-width:0;gap:6px}
+#cmp-workspace .field input,#cmp-workspace .field select{max-width:none;width:100%;height:43px}
+#cmp-workspace .cmp-area-grid .primary{height:43px}
+#cmp-workspace .cmp-account-trigger{min-width:0;width:100%;height:43px;background:white;border:1px solid #d8dfdb;border-radius:8px;color:var(--text);text-align:left;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#cmp-workspace .cmp-account-trigger:hover{border-color:#83a198;background:#f8faf8}
+#cmp-workspace .cmp-account-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cmp-workspace .cmp-account-text small{color:var(--sub);font-size:11px}
+#cmp-workspace .cmp-chevron{color:var(--sub);flex:none;font-size:15px}
+#cmp-workspace .cmp-context{border-top:1px solid var(--line);padding-top:12px;margin-top:14px;display:grid;gap:4px}
+#cmp-workspace .cmp-context strong{color:var(--forest)}
+#cmp-workspace .cmp-peers{margin-top:12px}
+#cmp-workspace .cmp-rules{margin-top:12px;font-size:12px;color:var(--sub)}
+#cmp-workspace .cmp-rules summary{cursor:pointer;font-weight:600;width:fit-content}
+#cmp-workspace .cmp-rules p{margin-top:5px}
+#cmp-workspace .cmp-clear{border:0;background:none;color:var(--forest);font-size:12px;font-weight:650;padding:4px;text-decoration:underline}
+#cmp-workspace .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+#cmp-workspace .cards .card{padding:16px 18px}
+#cmp-workspace .cards .value{margin:4px 0 5px}
+#cmp-workspace .cards .label{margin-bottom:5px}
+#cmp-workspace .cmp-results{min-width:0}
+#cmp-workspace .cmp-results>h2{margin:3px 0 10px}
+#cmp-workspace .cmp-results>p{margin:0 0 10px}
+#cmp-workspace .cmp-message{margin:10px 0 0;color:#86621d;font-size:12px}
+#cmpPickerBox{display:grid;gap:10px}
+#cmpPickerBox input{width:100%}
+#cmpPickerList{display:grid;gap:5px;max-height:50vh;overflow-y:auto;padding:2px 3px 3px}
+#cmpPickerList button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:white;border-radius:8px;padding:11px 12px;color:var(--text)}
+#cmpPickerList button:hover,#cmpPickerList button[aria-current=true]{border-color:#83a198;background:#f2f7f3}
+#cmpPickerList .cmp-choice-name{font-weight:650;display:block;overflow-wrap:anywhere}
+#cmpPickerList .cmp-choice-meta{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+@media(max-width:1000px){#cmp-workspace .cmp-area-grid{grid-template-columns:minmax(0,1fr) minmax(120px,.55fr)}#cmp-workspace .cmp-area-grid .primary{grid-column:1/-1;justify-self:start}}
+@media(max-width:700px){#cmp-workspace .cmp-panel{padding:15px}#cmp-workspace .cmp-area-grid,#cmp-workspace .cmp-peers,#cmp-workspace .cmp-filter-grid{grid-template-columns:1fr}#cmp-workspace .cmp-area-grid .primary{justify-self:stretch}#cmp-workspace .cards{grid-template-columns:1fr}#cmp-workspace .cards .card{padding:13px 15px}}
+</style>`;
+function cmpPickCandidates53(kind){
+ if(kind==='primary')return comparisonCenters5().slice().sort((a,b)=>Number(b.assigned)-Number(a.assigned)||String(a.name).localeCompare(String(b.name)));
+ const i=Number(kind);
+ if(![0,1,2].includes(i)||!state.cmpResult)return [];
+ return state.cmpResult.accounts.filter(a=>String(a.id)!==String(state.cmpResult.primary_id)&&!state.cmpPeers.some((id,j)=>j!==i&&id&&String(id)===String(a.id)));
+}
+function cmpAccountField53(kind,account){
+ const title=kind==='primary'?'Primary account':'Account '+(Number(kind)+2);
+ const triggerId='cmpPick-'+kind;
+ const value=account?esc(account.name)+' <small>· '+esc(account.zip)+(account.distance!=null&&kind!=='primary'?' · '+n(account.distance,2)+' mi':'')+'</small>':(kind==='primary'?'Select primary account':'Add nearby account');
+ return '<div class="field"><label for="'+triggerId+'">'+title+'</label><button type="button" id="'+triggerId+'" class="cmp-account-trigger" data-cmp-pick="'+kind+'" aria-haspopup="dialog" title="'+esc(account?comparisonLabel5(account,kind!=='primary'):title)+'"><span class="cmp-account-text">'+value+'</span><span class="cmp-chevron" aria-hidden="true">⌄</span></button></div>';
+}
+function openComparisonPicker53(kind){
+ if(state.page!=='Market Comparison'||(kind!=='primary'&&!['0','1','2'].includes(kind)))return;
+ const dialog=$('detail');if(dialog.open)return;
+ const picker={kind};state.cmpPicker=picker;
+ $('detailTitle').textContent=kind==='primary'?'Choose primary account':'Choose account '+(Number(kind)+2);
+ $('detailBody').innerHTML='<div id="cmpPickerBox"><input id="cmpPickerQuery" type="search" aria-label="Search accounts" placeholder="Search name, account number or ZIP"><p class="caption" id="cmpPickerCount" role="status"></p><div id="cmpPickerList"></div></div>';
+ renderComparisonPickerList53('');
+ dialog.addEventListener('close',()=>{if(state.cmpPicker===picker)state.cmpPicker=null;},{once:true});
+ dialog.showModal();$('cmpPickerQuery').focus();
+}
+function renderComparisonPickerList53(query){
+ const picker=state.cmpPicker;if(!picker||!$('cmpPickerList'))return;
+ const {kind}=picker,selected=kind==='primary'?state.cmpPrimary:state.cmpPeers[Number(kind)],q=String(query||'').trim().toLowerCase();
+ const list=cmpPickCandidates53(kind).filter(a=>!q||[a.name,a.id,a.zip,a.city].join(' ').toLowerCase().includes(q)),limit=100;
+ const choice=(id,name,meta)=>'<button type="button" data-cmp-choice="'+esc(id)+'" aria-current="'+(String(id)===String(selected))+'"><span><span class="cmp-choice-name">'+esc(name)+'</span><span class="cmp-choice-meta">'+esc(meta)+'</span></span>'+(String(id)===String(selected)?'<span class="pill good">Selected</span>':'')+'</button>';
+ $('cmpPickerCount').textContent=n(list.length)+' matching accounts'+(list.length>limit?' · Showing first '+limit+'; search to narrow':'');
+ $('cmpPickerList').innerHTML=(kind!=='primary'?choice('','No additional account','Remove this comparison account'):'')+list.slice(0,limit).map(a=>choice(String(a.id),a.name,[a.zip,a.id,a.city,a.assigned?'Assigned':'Metro',!a.observed?'Not observed':'',a.distance!=null?n(a.distance,2)+' mi':'',kind==='primary'&&!a.mapped?'No coordinates':''].filter(Boolean).join(' · '))).join('')+(!list.length?'<p class="empty">No accounts match your search.</p>':'');
+}
+function chooseComparisonAccount53(id){
+ const picker=state.cmpPicker;if(!picker||state.page!=='Market Comparison')return;
+ const {kind}=picker;
+ if((id||kind==='primary')&&!cmpPickCandidates53(kind).some(a=>String(a.id)===id))return;
+ $('detail').close();state.cmpPicker=null;
+ if(kind==='primary'){
+  if(state.cmpPrimary!==id){state.cmpPrimary=id;state.cmpResult=null;state.cmpPeers=['','',''];state.cmpPeerQuery='';}
+ }else state.cmpPeers[Number(kind)]=id;
+ state.pageNo=0;render();$('cmpPick-'+kind)?.focus();
+}
+function cmpProductFields53(ps){
+ const cats=[...new Set(ps.map(p=>p.beverage_type||'Unclassified'))].sort(),brands=[...new Set(ps.filter(p=>!state.category||(p.beverage_type||'Unclassified')===state.category).map(p=>p.brand||'Unclassified'))].sort();
+ return '<div class="cmp-filter-grid"><div class="field"><label for="query">Product search</label><input id="query" type="search" value="'+esc(state.query)+'" placeholder="Item number, brand or product"></div><div class="field"><label for="cat">Spirit type</label><select id="cat">'+selectOpts(cats,state.category,'All spirit types')+'</select></div><div class="field"><label for="brand">Brand</label><select id="brand">'+selectOpts(brands,state.brand,'All brands')+'</select></div></div>';
+}
 function comparisonView5(){
- const m=state.cmpResult,centers=comparisonCenters5().slice().sort((a,b)=>Number(b.assigned)-Number(a.assigned)||String(a.name).localeCompare(String(b.name))),chosen=centers.find(a=>a.id===state.cmpPrimary);
+ const m=state.cmpResult,centers=cmpPickCandidates53('primary'),chosen=centers.find(a=>String(a.id)===String(state.cmpPrimary));
  const ready=chosen&&(state.cmpRadius?chosen.mapped:/^\d{5}$/.test(chosen.zip));
- const select='<div class="toolbar"><input id="cmpCenterSearch" type="search" placeholder="Find primary account" value="'+esc(state.cmpCenterQuery)+'" aria-label="Find primary account"><select id="cmpPrimary" aria-label="Primary account">'+comparisonOptions5(centers,state.cmpPrimary,new Set(),state.cmpCenterQuery,'Select primary account')+'</select>'+radiusSelect3('cmpRadius',state.cmpRadius)+'<button class="primary" data-action="load-comparison" '+(!ready?'disabled':'')+'>Find nearby accounts</button></div>';
- const headingHtml=heading('Market comparison','Compare up to four accounts and benchmark their SKU performance against the local and Metro markets.',status());
+ const headingHtml=heading('Market comparison','Compare account distribution and benchmark SKU performance against the local and Metro markets.',status());
  if(!centers.length)return headingHtml+'<div class="notice">Install the Comparison 3.5 Apps Script extension, redeploy, and refresh the database connection.</div>';
- let html=headingHtml+'<div class="notice">All accounts use the same Metro Compass report. Positive net 9L for an account/SKU counts as one POD. Accounts not observed in Metro Compass remain unknown, even if they are assigned to you.</div>'+select+geoNote3();
- if(chosen&&!ready)html+='<div class="notice">'+(state.cmpRadius?'This account has no verified coordinates. Use Same ZIP or choose a mapped account.':'This account has no valid five-digit ZIP.')+'</div>';
- if(!m)return html+'<div class="panel empty">Choose your primary account and search area to begin.</div>';
- const model=comparisonModel5(m),{accounts,summaries,rows,ps,period}=model,periodLabel=period==='mtd'?'MTD':'FYTD';
- const candidates=m.accounts.filter(a=>a.id!==m.primary_id);
- html+='<div class="notice">'+areaLabel3(m)+' · '+esc(m.market_coverage)+' · Metro report '+esc(m.market_report_date)+' · '+n(m.observed_accounts)+' observed local accounts / '+n(m.metro_observed_accounts)+' observed Metro accounts.</div>'+omitted3(m);
- html+='<section class="panel"><h2>Compare accounts</h2><p class="caption">Primary: '+esc(accounts[0]?.name||'—')+' · Choose up to three additional accounts inside the selected area.</p><div class="toolbar"><input id="cmpPeerSearch" type="search" placeholder="Filter nearby account choices" value="'+esc(state.cmpPeerQuery)+'" aria-label="Filter nearby accounts"></div><div class="form-grid">'+[0,1,2].map(i=>'<div class="field"><label for="cmpPeer'+i+'">Account '+(i+2)+'</label><select id="cmpPeer'+i+'" aria-label="Account '+(i+2)+'">'+comparisonOptions5(candidates,state.cmpPeers[i]||'',new Set(state.cmpPeers.filter((v,j)=>j!==i&&v)),state.cmpPeerQuery,'Select nearby account',true)+'</select></div>').join('')+'</div>'+(!candidates.length?'<p class="caption">No other eligible accounts in this area. Try a wider radius.</p>':'')+'</section>';
- html+=toolbar(ps)+'<div class="toolbar"><label for="cmpPeriod">Comparison period</label><select id="cmpPeriod"><option value="fytd" '+(period==='fytd'?'selected':'')+'>FYTD</option><option value="mtd" '+(period==='mtd'?'selected':'')+'>MTD</option></select><label for="cmpRows">Show SKUs</label><select id="cmpRows"><option value="all" '+(state.cmpRows==='all'?'selected':'')+'>All products in selected portfolio</option><option value="missing" '+(state.cmpRows==='missing'?'selected':'')+'>All primary missing PODs</option><option value="selected" '+(state.cmpRows==='selected'?'selected':'')+'>Purchased by selected accounts</option><option value="local" '+(state.cmpRows==='local'?'selected':'')+'>Include local market PODs</option><option value="gaps" '+(state.cmpRows==='gaps'?'selected':'')+'>Primary gaps vs selected peers</option></select><label for="cmpSort">Sort by</label><select id="cmpSort"><option value="metro" '+(state.cmpSort==='metro'?'selected':'')+'>Metro ranking</option><option value="local" '+(state.cmpSort==='local'?'selected':'')+'>Local ranking</option><option value="store" '+(state.cmpSort==='store'?'selected':'')+'>Primary store ranking</option></select></div>';
- html+='<div class="cards">'+card('Selected accounts',n(accounts.length),'Up to 4 · '+n(accounts.filter(a=>a.observed).length)+' Metro-observed')+card('Primary peer gaps',accounts[0]?.observed?n(model.gaps):'—','Matching SKUs with positive '+periodLabel+' volume at selected peers but no positive volume at the primary')+card('Products shown',n(rows.length),'Matching filters and '+periodLabel+' view')+'</div>';
+ const model=m?comparisonModel5(m):null;
+ let html=cmpStyles53+'<div id="cmp-workspace">'+headingHtml+'<section class="panel cmp-panel"><div class="cmp-panel-title"><h2>Accounts &amp; search area</h2><span class="caption">'+(model?n(model.accounts.length):chosen?'1':'0')+' / 4 accounts selected</span></div><div class="cmp-area-grid">'+cmpAccountField53('primary',chosen)+'<div class="field"><label for="cmpRadius">Search area</label>'+radiusSelect3('cmpRadius',state.cmpRadius)+'</div><button class="primary" data-action="load-comparison" '+(!ready?'disabled':'')+'>Find nearby accounts</button></div>';
+ if(chosen&&!ready)html+='<p class="cmp-message">'+(state.cmpRadius?'This account has no verified coordinates. Use Same ZIP or choose a mapped account.':'This account has no valid five-digit ZIP.')+'</p>';
+ if(m){
+  const candidates=m.accounts.filter(a=>String(a.id)!==String(m.primary_id));
+  html+='<div class="cmp-context"><p class="caption"><strong>'+areaLabel3(m)+'</strong> · '+n(m.observed_accounts)+' local / '+n(m.metro_observed_accounts)+' Metro observed accounts · Report '+esc(m.market_report_date)+'</p><p class="caption">'+esc(m.market_coverage)+'</p>'+omitted3(m)+'</div><div class="cmp-peers">'+[0,1,2].map(i=>cmpAccountField53(String(i),candidates.find(a=>String(a.id)===String(state.cmpPeers[i]||'')))).join('')+'</div>'+(!candidates.length?'<p class="cmp-message">No other eligible accounts in this area. Try a wider radius.</p>':'');
+ }
+ html+='<details class="cmp-rules"><summary>Coverage and POD definitions</summary><p>All accounts use the same Metro Compass report. Positive net 9L for an account/SKU counts as one POD. Accounts not observed in Metro Compass remain unknown, even if assigned to you.</p>'+geoNote3()+'</details></section>';
+ if(!m)return html+'<div class="panel empty">Choose your primary account and search area to begin.</div></div>';
+ const {accounts,summaries,rows,ps,period}=model,periodLabel=period==='mtd'?'MTD':'FYTD';
+ html+='<section class="panel cmp-panel"><div class="cmp-panel-title"><h2>Product filters</h2><button type="button" class="cmp-clear" data-action="clear-cmp-filters">Reset filters</button></div>'+cmpProductFields53(ps)+'<div class="cmp-filter-grid cmp-filter-secondary"><div class="field"><label for="cmpPeriod">Period</label><select id="cmpPeriod"><option value="fytd" '+(period==='fytd'?'selected':'')+'>FYTD</option><option value="mtd" '+(period==='mtd'?'selected':'')+'>MTD</option></select></div><div class="field"><label for="cmpRows">Show SKUs</label><select id="cmpRows"><option value="all" '+(state.cmpRows==='all'?'selected':'')+'>All products in selected portfolio</option><option value="missing" '+(state.cmpRows==='missing'?'selected':'')+'>All primary missing PODs</option><option value="selected" '+(state.cmpRows==='selected'?'selected':'')+'>Purchased by selected accounts</option><option value="local" '+(state.cmpRows==='local'?'selected':'')+'>Include local market PODs</option><option value="gaps" '+(state.cmpRows==='gaps'?'selected':'')+'>Primary gaps vs selected peers</option></select></div><div class="field"><label for="cmpSort">Sort by</label><select id="cmpSort"><option value="metro" '+(state.cmpSort==='metro'?'selected':'')+'>Metro ranking</option><option value="local" '+(state.cmpSort==='local'?'selected':'')+'>Local ranking</option><option value="store" '+(state.cmpSort==='store'?'selected':'')+'>Primary store ranking</option></select></div></div></section>';
+ html+='<div class="cards">'+card('Selected accounts',n(accounts.length),n(accounts.filter(a=>a.observed).length)+' Metro-observed')+card('Primary peer gaps',accounts[0]?.observed?n(model.gaps):'—','Carried by selected peers, not the primary · '+periodLabel)+card('Products shown',n(rows.length),'Matching filters · '+periodLabel)+'</div>';
  const labels=accounts.map((a,i)=>(i===0?'Primary: ':'')+a.name+' ('+a.id+')');
- html+='<h2>Account performance — selected product filters</h2>'+table(['Metric',...labels.map(v=>[v,1])],[['Metro coverage',...accounts.map(a=>pill(a.observed?'Observed':'Unknown',a.observed?'good':'warn'))],['FYTD 9L',...summaries.map(v=>v?n(v.fytd,2):'—')],['FYTD PODs',...summaries.map(v=>v?n(v.fytdPods):'—')],['MTD 9L',...summaries.map(v=>v?n(v.mtd,2):'—')],['MTD PODs',...summaries.map(v=>v?n(v.mtdPods):'—')]]);
- html+='<h2 style="margin-top:20px">'+periodLabel+' POD comparison &amp; rankings</h2><p class="caption">Rankings use positive net 9L across all supplier SKUs in the respective account, local area or uploaded Metro report before product filters; tied volumes share rank. Rank — means no positive depletion. <span style="background-color:#fcecec;padding:2px 5px;border-radius:4px;color:#7c2525">Soft red</span> = no positive '+periodLabel+' depletion at the observed primary account. Unobserved primary accounts are not highlighted. Click either rank for FYTD/MTD including and excluding your primary account; click a product for pricing and deals.</p>'+pageTable(['Product',['Metro rank',1],['Local rank',1],...labels.map(v=>[v+' · 9L / store rank',1])],rows,r=>[skuBtn(r.p),comparisonRankButton51('metro',r.sku,r.metroRank),comparisonRankButton51('local',r.sku,r.localRank),...r.cells.map(comparisonCell5)],r=>r.primaryMissing);
- return html;
+ html+='<section class="cmp-results"><h2>Account performance</h2>'+table(['Metric',...labels.map(v=>[v,1])],[['Metro coverage',...accounts.map(a=>pill(a.observed?'Observed':'Unknown',a.observed?'good':'warn'))],['FYTD 9L',...summaries.map(v=>v?n(v.fytd,2):'—')],['FYTD PODs',...summaries.map(v=>v?n(v.fytdPods):'—')],['MTD 9L',...summaries.map(v=>v?n(v.mtd,2):'—')],['MTD PODs',...summaries.map(v=>v?n(v.mtdPods):'—')]] )+'</section>';
+ html+='<section class="cmp-results"><h2>'+periodLabel+' POD comparison &amp; rankings</h2><p class="caption"><span style="background-color:#fcecec;padding:2px 5px;border-radius:4px;color:#7c2525">Soft red</span> = no positive '+periodLabel+' depletion at the observed primary account. Click a rank for market volume and primary contribution; click a product for pricing and deals.</p>'+pageTable(['Product',['Metro rank',1],['Local rank',1],...labels.map(v=>[v+' · 9L / store rank',1])],rows,r=>[skuBtn(r.p),comparisonRankButton51('metro',r.sku,r.metroRank),comparisonRankButton51('local',r.sku,r.localRank),...r.cells.map(comparisonCell5)],r=>r.primaryMissing)+'<details class="cmp-rules"><summary>How rankings are calculated</summary><p class="caption">Rankings use positive net 9L across all supplier SKUs in the respective account, local area or uploaded Metro report before product filters; tied volumes share rank. Rank — means no positive depletion. Unobserved primary accounts are not highlighted.</p></details></section>';
+ return html+'</div>';
 }
 async function analyzeComparison5(){
  const data=state.data,primary=state.cmpPrimary,radius=state.cmpRadius;if(!primary)return;
@@ -309,17 +400,18 @@ function exit(){state.cmpPrimary='';state.cmpRadius=0;state.cmpResult=null;state
 function requestUpload(){const u=state.uploadMeta;return {dataset:u.dataset,source_filename:state.upload.name,matrix:state.upload.matrix,coverage_label:u.coverage_label||state.data.datasets.find(d=>d.dataset_id===u.dataset)?.coverage_label||'',channel:'Off-Premise',report_date:u.report_date,confirm_full_replacement:true,approve_coverage_change:u.approve_coverage_change,approve_same_date_revision:u.approve_same_date_revision};}
 async function busy(fn){if(state.busy)return;state.busy=true;$('main').classList.add('loading');try{await fn();}catch(e){error(e);}finally{state.busy=false;$('main').classList.remove('loading');}}
 document.addEventListener('click',async event=>{const b=event.target.closest('button');if(!b||b.disabled)return;const ds=b.dataset;
- if(b.id==='menu'){document.body.classList.toggle('nav-open');return;}if(b.id==='login'){connect();return;}if(b.id==='demo'){state.data=demoData();state.mode='demo';nav('Dashboard');return;}if(b.id==='logout'||ds.action==='signout'){exit();return;}if(b.id==='refresh'){busy(reload);return;}if(b.id==='closeDialog'){$('detail').close();return;}if(ds.page){nav(ds.page);return;}if(ds.brand){nav('Portfolio');state.brand=ds.brand;render();return;}if(ds.rankScope){detailRank51(ds.rankScope,ds.rankSku);return;}if(ds.sku){const p=state.data.products.find(p=>String(p.sku)===ds.sku);if(p){if($('detail').open)$('detail').close();detailProduct(p);}return;}
+ if(b.id==='menu'){document.body.classList.toggle('nav-open');return;}if(b.id==='login'){connect();return;}if(b.id==='demo'){state.data=demoData();state.mode='demo';nav('Dashboard');return;}if(b.id==='logout'||ds.action==='signout'){exit();return;}if(b.id==='refresh'){busy(reload);return;}if(b.id==='closeDialog'){$('detail').close();return;}if(ds.page){nav(ds.page);return;}if(ds.brand){nav('Portfolio');state.brand=ds.brand;render();return;}if(ds.cmpPick!==undefined){openComparisonPicker53(ds.cmpPick);return;}if(ds.cmpChoice!==undefined){chooseComparisonAccount53(ds.cmpChoice);return;}if(ds.rankScope){detailRank51(ds.rankScope,ds.rankSku);return;}if(ds.sku){const p=state.data.products.find(p=>String(p.sku)===ds.sku);if(p){if($('detail').open)$('detail').close();detailProduct(p);}return;}
  if(ds.account){busy(()=>detailAccount(ds.account));return;}if(ds.compare){$('detail').close();state.cmpPrimary=ds.compare;state.cmpResult=null;state.cmpPeers=['','',''];state.cmpCenterQuery='';state.cmpPeerQuery='';state.cmpRadius=0;nav('Market Comparison');if(comparisonCenters5().some(a=>a.id===state.cmpPrimary&&/^\d{5}$/.test(a.zip)))busy(analyzeComparison5);return;}
  if(ds.classify){const p={sku:ds.classify,core:$('core').value,priority:$('priority').value,lifecycle:$('lifecycle').value};b.disabled=true;try{await call('classify',p);$('detail').close();await reload();toast('Classification saved.');}catch(e){error(e);b.disabled=false;}return;}
  switch(ds.action){case 'prev':state.pageNo=Math.max(0,state.pageNo-1);render();break;case 'next':state.pageNo++;render();break;
  case 'load-comparison':busy(analyzeComparison5);break;
+ case 'clear-cmp-filters':state.query='';state.category='';state.brand='';state.cmpPeriod='fytd';state.cmpRows='all';state.cmpSort='metro';state.pageNo=0;render();break;
  case 'load-market':busy(analyzeMarket4);break;
  
  case 'preview':busy(async()=>{const request=requestUpload();state.preview=null;const summary=await call('preview',request);state.preview={request,summary};render();});break;
  case 'commit':if(!state.preview||!$('confirmCommit')?.checked)return;busy(async()=>{const request=state.preview.request;state.preview=null;render();try{const result=await call('commit',request);state.upload=null;await reload();toast('Committed import '+result.import_id);}catch(e){state.upload=null;render();throw Error(e.message+' — Check Import_Log before any retry.');}});break;
  }});
-let marketSearchTimer4;document.addEventListener('input',event=>{const t=event.target;if(['cmpCenterSearch','cmpPeerSearch'].includes(t.id)){const id=t.id,focusPos=t.selectionStart;state[id==='cmpCenterSearch'?'cmpCenterQuery':'cmpPeerQuery']=t.value;render();const el=$(id);if(el){el.focus();el.setSelectionRange(focusPos,focusPos);}return;}if(t.id==='query'){state.query=t.value;state.pageNo=0;if(state.page==='Market Intelligence'){clearTimeout(marketSearchTimer4);marketSearchTimer4=setTimeout(()=>{if(state.page==='Market Intelligence')refreshResults();},180);}else refreshResults();}if(['coverage','reportDate'].includes(t.id)){state.uploadMeta[t.id==='coverage'?'coverage_label':'report_date']=t.value;invalidatePreview();}});
+let marketSearchTimer4;document.addEventListener('input',event=>{const t=event.target;if(t.id==='cmpPickerQuery'){renderComparisonPickerList53(t.value);return;}if(['cmpCenterSearch','cmpPeerSearch'].includes(t.id)){const id=t.id,focusPos=t.selectionStart;state[id==='cmpCenterSearch'?'cmpCenterQuery':'cmpPeerQuery']=t.value;render();const el=$(id);if(el){el.focus();el.setSelectionRange(focusPos,focusPos);}return;}if(t.id==='query'){state.query=t.value;state.pageNo=0;if(state.page==='Market Intelligence'){clearTimeout(marketSearchTimer4);marketSearchTimer4=setTimeout(()=>{if(state.page==='Market Intelligence')refreshResults();},180);}else refreshResults();}if(['coverage','reportDate'].includes(t.id)){state.uploadMeta[t.id==='coverage'?'coverage_label':'report_date']=t.value;invalidatePreview();}});
 function invalidatePreview(){state.preview=null;const c=$('commit');if(c)c.disabled=true;}
 document.addEventListener('change',async event=>{const t=event.target;if(t.id==='cmpPrimary'||t.id==='cmpRadius'){state[t.id]=t.id==='cmpRadius'?Number(t.value):t.value;state.cmpResult=null;state.cmpPeers=['','',''];state.cmpPeerQuery='';state.pageNo=0;render();return;}if(/^cmpPeer[012]$/.test(t.id)){const i=Number(t.id.slice(-1));if(t.value&&(t.value===state.cmpPrimary||state.cmpPeers.some((v,j)=>j!==i&&v===t.value)||!state.cmpResult?.accounts.some(a=>a.id===t.value)))return;state.cmpPeers[i]=t.value;state.pageNo=0;render();return;}if(['cmpPeriod','cmpRows','cmpSort'].includes(t.id)){state[t.id]=t.value;state.pageNo=0;render();return;}if(t.id==='scope'||t.id==='portfolio'){state.mapData=null;state[t.id==='scope'?'scope':'filter']=t.value;if(t.id==='portfolio'&&state.opSku&&!allowed(findProduct(state.opSku)||{})){state.opSku='';state.productResults=null;}state.pageNo=0;render();return;}if(t.id==='cat'){state.category=t.value;state.brand='';state.pageNo=0;render();return;}if(t.id==='brand'){state.brand=t.value;state.pageNo=0;render();return;}if(['marketRadius','marketCenter'].includes(t.id)){state[t.id]=t.id==='marketCenter'?t.value:Number(t.value);state.marketResult=null;render();return;}if(t.id==='marketZip'){state.marketZip=t.value;state.marketResult=null;state.mapData=null;render();return;}if(t.id==='marketMapPeriod'){state.marketMapPeriod=t.value;render();return;}if(t.id==='marketRank'){state.marketRank=t.value;state.pageNo=0;render();return;}if(t.id==='dataset'){state.uploadMeta={dataset:t.value,coverage_label:'',report_date:'',approve_coverage_change:false,approve_same_date_revision:false};state.upload=null;state.preview=null;render();return;}if(t.id==='coverageChange'||t.id==='sameDate'){state.uploadMeta[t.id==='coverageChange'?'approve_coverage_change':'approve_same_date_revision']=t.checked;invalidatePreview();return;}if(t.id==='confirmCommit'){$('commit').disabled=!t.checked||!state.preview;return;}if(t.id==='file'){const file=t.files[0];state.upload=null;state.preview=null;if(!file){render();return;}await busy(async()=>{const matrix=await parseReport(file,state.uploadMeta.dataset);state.upload={name:file.name,matrix};render();toast(n(matrix.length)+' rows read locally.');});}});
 $('nav').innerHTML=pages.map(([name,icon])=>'<button data-page="'+esc(name)+'"><span class="nav-icon" aria-hidden="true">'+icon+'</span>'+esc(name)+'</button>').join('');
