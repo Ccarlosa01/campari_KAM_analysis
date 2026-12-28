@@ -65,13 +65,79 @@ function marketMapData4(m,wanted,period){
 }
 function marketMapPanel4(m,selected,md){
  const title=marketScopeLabel4(),period=state.marketMapPeriod;
- return '<section class="panel" style="margin-top:20px"><h2>Local distribution map — '+esc(title)+'</h2><p class="caption">'+n(selected.wanted.size)+' locally reported matching SKUs. One marker per account; volumes and PODs include matching products only.</p><div class="toolbar"><label for="marketMapPeriod">Map period</label><select id="marketMapPeriod" aria-label="Map period"><option value="fytd" '+(period==='fytd'?'selected':'')+'>FYTD 9L</option><option value="mtd" '+(period==='mtd'?'selected':'')+'>MTD 9L</option></select></div><p class="caption" id="mapSummary"></p><div id="localMap" style="height:420px;max-height:65vh;border-radius:12px;background:#e8eeeb;overflow:hidden"></div><p class="caption">● Green: Metro carrier · ● Gold: assigned carrier · ● Blue: search center. Marker size shows '+(period==='mtd'?'MTD':'FYTD')+' 9L. Click a marker for both periods and distinct SKU PODs. Accounts with positive matching SKU volume in the selected map period are plotted when coordinates exist.</p></section>';
+ return '<section class="panel" style="margin-top:20px"><h2>Local distribution map — '+esc(title)+'</h2><p class="caption">'+n(selected.wanted.size)+' locally reported matching SKUs. One marker per account; volumes and PODs include matching products only.</p><div class="toolbar"><label for="marketMapPeriod">Map period</label><select id="marketMapPeriod" aria-label="Map period"><option value="fytd" '+(period==='fytd'?'selected':'')+'>FYTD 9L</option><option value="mtd" '+(period==='mtd'?'selected':'')+'>MTD 9L</option></select></div><p class="caption" id="mapSummary"></p><div id="localMap" style="height:420px;max-height:65vh;border-radius:12px;background:#e8eeeb;overflow:hidden"></div><p class="caption">● Green: Metro carrier · ● Gold: assigned carrier · ● Blue: search center / ZIP outline or radius. Marker size shows '+(period==='mtd'?'MTD':'FYTD')+' 9L. Click a marker for both periods and distinct SKU PODs. Accounts with positive matching SKU volume in the selected map period are plotted when coordinates exist. ZIP outlines are Census ZCTAs, not USPS delivery boundaries.</p></section>';
 }
 function mapOptions3(){const market=state.page==='Market Intelligence',m=market?state.marketResult:state.opMode==='product'?state.productResults:state.market;if(!m)return null;const reverse=!market&&state.opMode==='product';const items=m.items||[];const products=reverse?[findProduct(m.sku)].filter(Boolean):(market?filtered(items.map(r=>findProduct(r.sku)).filter(p=>p&&allowed(p))):items.map(r=>findProduct(r.sku)).filter(p=>p&&isPriced(p)&&allowed(p)));const targets=reverse?items:[];return {market,m,reverse,products,targets};}
 function mapPanel3(){const o=mapOptions3();if(!o||!o.products.length||o.reverse&&!o.targets.length)return '';const {products,targets,reverse}=o;
- return '<section class="panel" style="margin-top:20px"><h2>Local distribution map</h2><p class="caption">Positive FYTD SKU PODs from Metro Compass. Select a marker to see the account, address, distance and 9L depletions.</p><div class="toolbar">'+(reverse?'<select id="mapTarget" aria-label="Target account">'+targets.map(t=>'<option value="'+esc(t.account_id)+'" '+(t.account_id===state.mapTarget?'selected':'')+'>'+esc(t.account_name)+'</option>').join('')+'</select>':'')+'<select id="mapSku" aria-label="Map product">'+products.map(p=>'<option value="'+esc(p.sku)+'" '+(String(p.sku)===state.mapSku?'selected':'')+'>'+esc(p.brand+' '+p.product_description+' · '+p.size_ml+' mL · '+p.sku)+'</option>').join('')+'</select><button class="primary" data-action="show-map">Show map</button></div><p class="caption" id="mapSummary"></p><div id="localMap" style="height:420px;max-height:65vh;border-radius:12px;background:#e8eeeb;overflow:hidden"></div><p class="caption">● Green: Metro carrier · ● Gold: assigned carrier · ● Blue: search center. Locations are approximate address geocodes; marker size shows FYTD 9L.</p></section>';}
+ return '<section class="panel" style="margin-top:20px"><h2>Local distribution map</h2><p class="caption">Positive FYTD SKU PODs from Metro Compass. Select a marker to see the account, address, distance and 9L depletions.</p><div class="toolbar">'+(reverse?'<select id="mapTarget" aria-label="Target account">'+targets.map(t=>'<option value="'+esc(t.account_id)+'" '+(t.account_id===state.mapTarget?'selected':'')+'>'+esc(t.account_name)+'</option>').join('')+'</select>':'')+'<select id="mapSku" aria-label="Map product">'+products.map(p=>'<option value="'+esc(p.sku)+'" '+(String(p.sku)===state.mapSku?'selected':'')+'>'+esc(p.brand+' '+p.product_description+' · '+p.size_ml+' mL · '+p.sku)+'</option>').join('')+'</select><button class="primary" data-action="show-map">Show map</button></div><p class="caption" id="mapSummary"></p><div id="localMap" style="height:420px;max-height:65vh;border-radius:12px;background:#e8eeeb;overflow:hidden"></div><p class="caption">● Green: Metro carrier · ● Gold: assigned carrier · ● Blue: search center / ZIP outline or radius. Locations are approximate address geocodes; marker size shows FYTD 9L. ZIP outlines are Census ZCTAs, not USPS delivery boundaries.</p></section>';}
 let localMap3=null;
-function drawMap3(){const el=$('localMap');if(!el)return;const isMarket=state.page==='Market Intelligence',d=isMarket?marketMapData4(state.marketResult,marketSelection4().wanted,state.marketMapPeriod):state.mapData,summary=$('mapSummary');if(!d){el.textContent=isMarket?(state.mode==='demo'?'Fictional demo data has no actual geocoded map locations.':'Install the Market 3.4 backend update and analyze the area again to enable the filter-linked map.'):'Select Show map to plot carrying accounts.';return;}summary.textContent=areaLabel3(d)+' · '+(d.marketAggregate?(d.period==='mtd'?'MTD':'FYTD')+' · ':'')+n(d.pins.length)+' plotted / '+n(d.carriers)+' carrying accounts · '+n(d.unplotted)+' carriers without coordinates'+(d.radius?' · '+n(d.unmapped_market_accounts)+' Metro accounts could not be evaluated':'');if(!window.L){el.textContent='Map library could not load. The tables remain available.';return;}if(!d.center&&!d.pins.length){el.textContent=d.marketAggregate&&!d.carriers?'No carrying accounts match these filters in the selected map period.':'No mapped locations. Run address geocoding in Apps Script.';return;}const L=window.L,initial=d.center||d.pins[0],mp=localMap3=L.map(el,{scrollWheelZoom:false}).setView([initial.lat,initial.lon],13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(mp);const bounds=[];if(d.center){const pos=[d.center.lat,d.center.lon];bounds.push(pos);L.circleMarker(pos,{radius:d.marketAggregate?20:9,color:'#245a9b',fillColor:'#377dd1',fillOpacity:d.marketAggregate ? .12 : 1,weight:3}).addTo(mp).bindPopup('<strong>Search center</strong><br>'+esc(d.center_name));if(d.radius){const circle=L.circle(pos,{radius:d.radius*1609.344,color:'#377dd1',weight:2,fillOpacity:.08}).addTo(mp);bounds.push(circle.getBounds().getSouthWest(),circle.getBounds().getNorthEast());}}for(const p of d.pins){const pos=[p.lat,p.lon];bounds.push(pos);const color=p.assigned?'#ad7928':'#327462';L.circleMarker(pos,{radius:Math.min(17,5+Math.sqrt(Math.max(0,d.period==='mtd'?p.mtd:p.fytd))),color:'#fff',weight:1.5,fillColor:color,fillOpacity:.9}).addTo(mp).bindPopup('<strong>'+esc(p.name)+'</strong><br>'+esc(p.address)+'<br>FYTD 9L: '+n(p.fytd,2)+'<br>MTD 9L: '+n(p.mtd,2)+(d.marketAggregate?'<br>FYTD PODs: '+n(p.fytdPods)+'<br>MTD PODs: '+n(p.mtdPods):'')+(p.distance==null?'':'<br>Distance: '+n(p.distance,2)+' mi'));}if(bounds.length===1)mp.setView(bounds[0],15);else mp.fitBounds(bounds,{padding:[25,25],maxZoom:15});}
+// Public Census ZCTA outlines; only the selected five-digit ZIP is submitted.
+// Cache each ZIP for the session, including a brief cooldown after a failure.
+const zipBoundaryCache35=new Map();
+function zipBoundary35(zip){
+ zip=String(zip||'');if(!/^\d{5}$/.test(zip)||state.mode==='demo')return null;
+ const prev=zipBoundaryCache35.get(zip);
+ if(prev&&(prev.status!=='error'||Date.now()-prev.finished<60000))return prev;
+ const entry={status:'loading',geo:null,finished:0};zipBoundaryCache35.set(zip,entry);
+ const query=new URLSearchParams({where:"ZCTA5 = '"+zip+"'",outFields:'ZCTA5',returnGeometry:'true',outSR:'4326',maxAllowableOffset:'0.00005',f:'geojson'});
+ entry.promise=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch('https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query?'+query.toString(),{signal:controller.signal,credentials:'omit'});
+   if(!response.ok)throw Error('Boundary service HTTP '+response.status);
+   const data=await response.json();
+   if(data.error||data.type!=='FeatureCollection'||!Array.isArray(data.features))throw Error('Unexpected ZIP boundary response');
+   const features=data.features.filter(f=>String(f.properties?.ZCTA5)===zip&&['Polygon','MultiPolygon'].includes(f.geometry?.type)&&Array.isArray(f.geometry.coordinates)&&f.geometry.coordinates.length);
+   if(!features.length){entry.status='missing';return;}
+   entry.geo={type:'FeatureCollection',features};entry.status='ready';
+  }catch(e){entry.status='error';}
+  finally{entry.finished=Date.now();clearTimeout(timer);}
+ })();
+ return entry;
+}
+function drawMap3(){
+ const el=$('localMap');if(!el)return;
+ const isMarket=state.page==='Market Intelligence',d=isMarket?marketMapData4(state.marketResult,marketSelection4().wanted,state.marketMapPeriod):state.mapData,summary=$('mapSummary');
+ if(!d){el.textContent=isMarket?(state.mode==='demo'?'Fictional demo data has no actual geocoded map locations.':'Install the Market 3.4 backend update and analyze the area again to enable the filter-linked map.'):'Select Show map to plot carrying accounts.';return;}
+ const baseSummary=areaLabel3(d)+' · '+(d.marketAggregate?(d.period==='mtd'?'MTD':'FYTD')+' · ':'')+n(d.pins.length)+' plotted / '+n(d.carriers)+' carrying accounts · '+n(d.unplotted)+' carriers without coordinates'+(d.radius?' · '+n(d.unmapped_market_accounts)+' Metro accounts could not be evaluated':'');
+ summary.textContent=baseSummary;
+ if(!window.L){el.textContent='Map library could not load. The tables remain available.';return;}
+ const L=window.L,entry=d.radius?null:zipBoundary35(d.zip);
+ if(entry){
+  if(entry.status==='loading'){
+   summary.textContent=baseSummary+' · Loading Census ZIP outline…';
+   // Each re-render uses a new map element. Ignore late results for removed elements.
+   entry.promise.then(()=>{if($('localMap')!==el)return;if(localMap3){localMap3.remove();localMap3=null;}el.textContent='';drawMap3();});
+  }else if(entry.status==='missing'){summary.textContent=baseSummary+' · No Census ZCTA outline for this ZIP.';}
+  else if(entry.status==='error'){summary.textContent=baseSummary+' · ZIP outline unavailable; account results are unchanged.';}
+ }
+ let outline=null;
+ if(entry?.status==='ready'){
+  try{
+   outline=L.geoJSON(entry.geo,{style:{color:'#2867a5',weight:3,opacity:.95,fillColor:'#377dd1',fillOpacity:.12,interactive:false},interactive:false});
+   if(!outline.getBounds().isValid())throw Error('Invalid boundary bounds');
+   summary.textContent=baseSummary+' · Census ZCTA outline';
+  }catch(e){outline=null;summary.textContent=baseSummary+' · ZIP outline unavailable; account results are unchanged.';}
+ }
+ if(!d.center&&!d.pins.length&&!outline){
+  el.textContent=entry?.status==='loading'?'Loading ZIP outline…':d.marketAggregate&&!d.carriers?'No carrying accounts match these filters in the selected map period.':'No mapped locations. Run address geocoding in Apps Script.';return;
+ }
+ const initial=d.center||d.pins[0],center=initial?[initial.lat,initial.lon]:outline.getBounds().getCenter();
+ const mp=localMap3=L.map(el,{scrollWheelZoom:false}).setView(center,13);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(mp);
+ const bounds=[];
+ if(outline){outline.addTo(mp);const b=outline.getBounds();bounds.push(b.getSouthWest(),b.getNorthEast());mp.attributionControl?.addAttribution('ZIP outline: <a href="https://www.census.gov/programs-surveys/geography/guidance/geo-areas/zctas.html">U.S. Census Bureau (2020 ZCTA)</a>');}
+ if(d.center){
+  const pos=[d.center.lat,d.center.lon];bounds.push(pos);
+  L.circleMarker(pos,{radius:d.marketAggregate?20:9,color:'#245a9b',fillColor:'#377dd1',fillOpacity:d.marketAggregate ? .12 : 1,weight:3}).addTo(mp).bindPopup('<strong>Search center</strong><br>'+esc(d.center_name));
+  if(d.radius){const circle=L.circle(pos,{radius:d.radius*1609.344,color:'#377dd1',weight:2,fillOpacity:.08}).addTo(mp);bounds.push(circle.getBounds().getSouthWest(),circle.getBounds().getNorthEast());}
+ }
+ for(const p of d.pins){
+  const pos=[p.lat,p.lon];bounds.push(pos);const color=p.assigned?'#ad7928':'#327462';
+  L.circleMarker(pos,{radius:Math.min(17,5+Math.sqrt(Math.max(0,d.period==='mtd'?p.mtd:p.fytd))),color:'#fff',weight:1.5,fillColor:color,fillOpacity:.9}).addTo(mp).bindPopup('<strong>'+esc(p.name)+'</strong><br>'+esc(p.address)+'<br>FYTD 9L: '+n(p.fytd,2)+'<br>MTD 9L: '+n(p.mtd,2)+(d.marketAggregate?'<br>FYTD PODs: '+n(p.fytdPods)+'<br>MTD PODs: '+n(p.mtdPods):'')+(p.distance==null?'':'<br>Distance: '+n(p.distance,2)+' mi'));
+ }
+ if(bounds.length===1)mp.setView(bounds[0],15);else mp.fitBounds(bounds,{padding:[25,25],maxZoom:15});
+}
 async function loadMap3(){const o=mapOptions3();state.mapData=null;if(!o||!o.products.length||o.reverse&&!o.targets.length){render();return;}const sku=o.products.some(p=>String(p.sku)===state.mapSku)?state.mapSku:String(o.products[0].sku);const target=o.reverse?(o.targets.some(t=>t.account_id===state.mapTarget)?state.mapTarget:o.targets[0].account_id):o.m.center_id||'';state.mapSku=sku;state.mapTarget=target;const page=state.page;const result=await call('mapProduct',{sku,center_id:target,zip:o.m.zip,radius:o.m.radius||0,exclude_center:!o.market});if(state.page===page&&state.mapSku===sku&&state.mapTarget===target)state.mapData=result;render();}
 function opportunitiesView(){
  const byProduct=state.opMode==='product',m=byProduct?state.productResults:state.market;
